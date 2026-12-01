@@ -78,11 +78,13 @@
   <button data-tab="shops"><span class="i">🏪</span>ဆိုင်များ</button>
 </nav>
 <script src="calc.js"></script>
+<script src="demo.js"></script>
 <script>
 'use strict';
 const CLOUD_URL = 'https://xtdmcbeuhrnboyhkhuao.supabase.co';
 const CLOUD_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0ZG1jYmV1aHJuYm95aGtodWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NjAxOTcsImV4cCI6MjExMDMzNjE5N30.RiNYbnF-uieknNlbl9KcWuWd4fBV-YPz7ftIAZxwiT8';
 const STORE = 'lp_admin_v1';
+const DEMO_MODE = new URLSearchParams(location.search).has('demo');
 
 // ---------------- helpers ----------------
 const $ = (s) => document.querySelector(s);
@@ -98,12 +100,13 @@ function toast(msg) {
   t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
   setTimeout(() => t.remove(), 3500);
 }
-function load() { try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch { return null; } }
-function save(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch {} }
+function load() { if (DEMO_MODE) return { demo: true }; try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch { return null; } }
+function save(s) { if (DEMO_MODE) return; try { localStorage.setItem(STORE, JSON.stringify(s)); } catch {} }
 
 // ---------------- cloud ----------------
 let auth = load();
 async function req(method, path, body, extra = {}, useAuth = true) {
+  if (DEMO_MODE) { await new Promise((r) => setTimeout(r, 150)); return DEMO.request(method, path, body); }
   const h = { apikey: CLOUD_KEY, 'Content-Type': 'application/json', ...extra };
   if (useAuth && auth && auth.access) h.Authorization = 'Bearer ' + auth.access;
   const r = await fetch(CLOUD_URL + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -118,6 +121,7 @@ function applyToken(j) {
   save(auth);
 }
 async function ensureToken() {
+  if (DEMO_MODE) return;
   if (!auth || !auth.refresh) throw new Error('login');
   if (auth.access && Date.now() < auth.exp - 60000) return;
   const r = await req('POST', '/auth/v1/token?grant_type=refresh_token', { refresh_token: auth.refresh }, {}, false);
@@ -310,7 +314,7 @@ async function results() {
         const r = await req('POST', '/rest/v1/results?on_conflict=src,draw_date', { src, draw_date: state.date, value: v },
           { Prefer: 'resolution=merge-duplicates,return=minimal' });
         if (r.code >= 300) throw new Error('သိမ်းလို့မရပါ (' + r.code + ')');
-        toast('သိမ်းပြီးပါပြီ — ဆိုင်တွေမှာ စက္ကန့် ၃၀ အတွင်း ရောက်ပါမယ်');
+        toast(DEMO_MODE ? 'Demo — ဒီဖုန်းထဲမှာပဲ ပြောင်းတယ်၊ Cloud ကို မပို့ပါ' : 'သိမ်းပြီးပါပြီ — ဆိုင်တွေမှာ စက္ကန့် ၃၀ အတွင်း ရောက်ပါမယ်');
         results();
       });
     });
@@ -378,13 +382,21 @@ async function shops() {
     });
     $('#out_').onclick = () => {
       if (!confirm('ထွက်မှာလား? ပြန်ဝင်ဖို့ Admin ကုဒ်အသစ် လိုပါမယ်')) return;
+      if (DEMO_MODE) { location.href = './'; return; }
       auth = null; save(null); showLogin();
     };
   });
 }
 
 // ---------------- boot ----------------
-if (auth && auth.refresh) start(); else showLogin();
+if (DEMO_MODE) {
+  document.title = 'DEMO · ' + document.title;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'background:#ffcc80;color:#3a2600;text-align:center;font-size:13px;padding:6px 10px;font-weight:700';
+  bar.textContent = 'DEMO — ဒေတာအတုပါ။ Cloud ကို မချိတ်ပါ၊ ဘာမှ မသိမ်းပါ (Refresh လုပ်ရင် အစကပြန်စ)';
+  document.body.insertBefore(bar, document.body.firstChild);
+  start();
+} else if (auth && auth.refresh) start(); else showLogin();
 window.addEventListener('online', () => setOnline(true));
 window.addEventListener('offline', () => setOnline(false, 'အင်တာနက် မရှိ'));
 </script>
