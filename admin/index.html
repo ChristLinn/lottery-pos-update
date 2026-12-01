@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LP Admin">
+<meta name="theme-color" content="#0f1417">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Lottery POS — Admin</title>
+<style>
+  :root { --bg:#0f1417; --card:#192025; --card2:#222b31; --line:#2c363d; --fg:#e7ecef; --mute:#93a0a8;
+          --pri:#8fd3f4; --priD:#123a4a; --ok:#6cd38a; --bad:#ff8a80; --warn:#ffcc80; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--fg);
+    font: 15px/1.5 -apple-system, "Myanmar Sangam MN", "Noto Sans Myanmar", "Pyidaungsu", system-ui, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom)); }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:12px 16px 8px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--mute); }
+  .dot.on { background:var(--ok); } .dot.off { background:var(--bad); }
+  main { padding: 12px 14px; max-width: 760px; margin: 0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; }
+  .stats { display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:12px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .stat b { display:block; font-size:20px; font-variant-numeric: tabular-nums; }
+  .stat span { color:var(--mute); font-size:13px; }
+  .pos { color:var(--ok); } .neg { color:var(--bad); }
+  input, select, button { font: inherit; color: var(--fg); }
+  input, select { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  input:focus { outline: 2px solid var(--pri); border-color: transparent; }
+  button { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; }
+  button.pri { background:var(--pri); color:#06222e; border-color:var(--pri); font-weight:700; }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; }
+  .seg { display:flex; background:var(--card2); border-radius:10px; padding:3px; }
+  .seg button { border:0; background:transparent; padding:7px 12px; }
+  .seg button.on { background:var(--priD); color:var(--pri); font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; font-size:14px; }
+  th, td { padding:8px 6px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--mute); font-weight:600; font-size:12px; }
+  tr.sum td { font-weight:800; background: rgba(143,211,244,.08); }
+  .scroll { overflow-x:auto; -webkit-overflow-scrolling: touch; }
+  .mute { color:var(--mute); font-size:13px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  nav { position:fixed; bottom:0; left:0; right:0; background:#0b1013; border-top:1px solid var(--line);
+        display:flex; padding-bottom: env(safe-area-inset-bottom); z-index:10; }
+  nav button { flex:1; border:0; background:none; border-radius:0; padding:10px 0 8px; color:var(--mute); font-size:12px; }
+  nav button .i { display:block; font-size:20px; line-height:1.2; }
+  nav button.on { color:var(--pri); font-weight:700; }
+  .code { font: 700 26px/1.2 ui-monospace, Menlo, monospace; letter-spacing:2px; text-align:center; padding:10px; background:var(--card2); border-radius:10px; user-select:all; }
+  .digits { font: 700 22px ui-monospace, Menlo, monospace; letter-spacing:6px; text-align:center; width:100%; }
+  .toast { position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#e7ecef; color:#0f1417; padding:10px 16px; border-radius:10px; max-width:90%; z-index:20; font-size:14px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; background:var(--card2); }
+  .pill.ok { color:var(--ok); } .pill.bad { color:var(--bad); }
+  .list > div { display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .list > div:last-child { border-bottom:0; }
+  .hidden { display:none !important; }
+  .spin { text-align:center; color:var(--mute); padding:24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lottery POS · Admin</h1>
+  <span id="status" class="mute"></span><span id="dot" class="dot"></span>
+</header>
+<main id="main"><div class="spin">ဖွင့်နေပါတယ်…</div></main>
+<nav id="nav" class="hidden">
+  <button data-tab="daily" class="on"><span class="i">📊</span>နေ့စဉ်</button>
+  <button data-tab="monthly"><span class="i">🗓</span>လချုပ်</button>
+  <button data-tab="results"><span class="i">🏆</span>ထီပေါက်စဉ်</button>
+  <button data-tab="shops"><span class="i">🏪</span>ဆိုင်များ</button>
+</nav>
+<script src="calc.js"></script>
+<script>
+'use strict';
+const CLOUD_URL = 'https://xtdmcbeuhrnboyhkhuao.supabase.co';
+const CLOUD_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0ZG1jYmV1aHJuYm95aGtodWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NjAxOTcsImV4cCI6MjExMDMzNjE5N30.RiNYbnF-uieknNlbl9KcWuWd4fBV-YPz7ftIAZxwiT8';
+const STORE = 'lp_admin_v1';
+
+// ---------------- helpers ----------------
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+const cls = (n) => (n >= 0 ? 'pos' : 'neg');
+function today() {
+  const d = new Date(Date.now() + 6.5 * 3600e3); // Myanmar time
+  return d.toISOString().slice(0, 10);
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+function load() { try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch { return null; } }
+function save(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch {} }
+
+// ---------------- cloud ----------------
+let auth = load();
+async function req(method, path, body, extra = {}, useAuth = true) {
+  const h = { apikey: CLOUD_KEY, 'Content-Type': 'application/json', ...extra };
+  if (useAuth && auth && auth.access) h.Authorization = 'Bearer ' + auth.access;
+  const r = await fetch(CLOUD_URL + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  return { code: r.status, data };
+}
+function applyToken(j) {
+  auth = auth || {};
+  auth.access = j.access_token; auth.refresh = j.refresh_token;
+  auth.exp = Date.now() + (j.expires_in || 3600) * 1000;
+  save(auth);
+}
+async function ensureToken() {
+  if (!auth || !auth.refresh) throw new Error('login');
+  if (auth.access && Date.now() < auth.exp - 60000) return;
+  const r = await req('POST', '/auth/v1/token?grant_type=refresh_token', { refresh_token: auth.refresh }, {}, false);
+  if (r.code !== 200) { throw new Error('Login သက်တမ်းကုန်သွားပါပြီ — Admin ကုဒ်နဲ့ ပြန်ဝင်ပါ'); }
+  applyToken(r.data);
+}
+async function rpc(name, args = {}) {
+  await ensureToken();
+  const r = await req('POST', '/rest/v1/rpc/' + name, args);
+  if (r.code >= 300) throw new Error('လုပ်လို့မရပါ (' + r.code + ')');
+  return r.data;
+}
+async function getAll(path) {
+  await ensureToken();
+  const out = [];
+  for (let off = 0; ; off += 1000) {
+    const r = await req('GET', path + '&limit=1000&offset=' + off);
+    if (r.code !== 200) throw new Error('ယူလို့မရပါ (' + r.code + ')');
+    out.push(...r.data);
+    if (r.data.length < 1000) return out;
+  }
+}
+async function fetchTickets(from, to) {
+  const q = from === to ? 'draw_date=eq.' + encodeURIComponent(from)
+    : 'draw_date=gte.' + encodeURIComponent(from) + '&draw_date=lte.' + encodeURIComponent(to);
+  return getAll('/rest/v1/tickets?' + q + '&select=no,shop_code,draw_date,data,paid_at,paid_by,paid_shop,voided&order=no');
+}
+async function fetchResults(from, to) {
+  const rows = await getAll('/rest/v1/results?draw_date=gte.' + encodeURIComponent(from) + '&draw_date=lte.' + encodeURIComponent(to) + '&select=src,draw_date,value');
+  const m = {};
+  for (const r of rows) (m[r.draw_date] = m[r.draw_date] || {})[r.src] = r.value;
+  return m;
+}
+function setOnline(ok, msg) {
+  $('#dot').className = 'dot ' + (ok ? 'on' : 'off');
+  $('#status').textContent = msg || '';
+}
+async function guard(fn) {
+  try { await fn(); setOnline(true); }
+  catch (e) {
+    if (String(e.message) === 'login') return showLogin();
+    setOnline(false, 'အင်တာနက်?');
+    toast(e.message || String(e));
+  }
+}
+
+// ---------------- login ----------------
+function showLogin() {
+  $('#nav').classList.add('hidden');
+  $('#main').innerHTML = `
+    <div class="card">
+      <h2>Admin အဖြစ် ဝင်ရန်</h2>
+      <p class="mute">Admin app → ဆက်တင် → ဆိုင်ခွဲများ → "Admin ရဲ့ device နောက်တစ်လုံး ချိတ်ရန် ကုဒ်" ကနေ ထုတ်ထားတဲ့ ကုဒ်ကို ရိုက်ထည့်ပါ။ ကုဒ်က ၁ ရက်အတွင်း တကြိမ်ပဲ သုံးလို့ရပါတယ်။</p>
+      <input id="code" class="digits" placeholder="XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" maxlength="11">
+      <div style="height:10px"></div>
+      <button id="go" class="pri" style="width:100%">ဝင်မယ်</button>
+    </div>`;
+  $('#go').onclick = async () => {
+    const raw = $('#code').value.trim().toUpperCase().replace(/\s/g, '');
+    if (!/^[A-Z0-9]{5}-?[A-Z0-9]{5}$/.test(raw)) return toast('ကုဒ်က XXXXX-XXXXX ပုံစံ ဖြစ်ရပါမယ်');
+    const code = raw.includes('-') ? raw : raw.slice(0, 5) + '-' + raw.slice(5);
+    $('#go').disabled = true;
+    try {
+      auth = null;
+      const s = await req('POST', '/auth/v1/signup', {}, {}, false);
+      if (s.code !== 200) throw new Error('Server ကို ချိတ်လို့မရပါ (' + s.code + ')');
+      applyToken(s.data);
+      const r = await req('POST', '/rest/v1/rpc/redeem_join_code', { p_code: code, p_device: '' });
+      if (r.code !== 200) throw new Error('ကုဒ် စစ်လို့မရပါ (' + r.code + ')');
+      if (r.data.status !== 'ok') { auth = null; save(null); throw new Error('ကုဒ် မှားနေတယ် ဒါမှမဟုတ် သက်တမ်းကုန်သွားပြီ'); }
+      if (r.data.role !== 'owner') { auth = null; save(null); throw new Error('ဒါ ဆိုင်ကုဒ်ပါ — Admin ကုဒ် လိုပါတယ်'); }
+      auth.role = 'owner'; save(auth);
+      toast('ဝင်ပြီးပါပြီ');
+      start();
+    } catch (e) { toast(e.message); $('#go').disabled = false; }
+  };
+}
+
+// ---------------- tabs ----------------
+let tab = 'daily';
+const state = { date: today(), month: today().slice(0, 7), mode: 'shops' };
+function start() {
+  $('#nav').classList.remove('hidden');
+  document.querySelectorAll('#nav button').forEach((b) => {
+    b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b)); render(); };
+  });
+  render();
+}
+function render() {
+  window.scrollTo(0, 0);
+  ({ daily, monthly, results, shops })[tab]();
+}
+function statCards(t) {
+  const cash = t.sales - t.paid, net = t.sales - t.due;
+  return `<div class="stats">
+    <div class="stat"><span>အရောင်း (တကယ်ရငွေ)</span><b>${fmt(t.sales)}</b></div>
+    <div class="stat"><span>ဆုပေးရမည်</span><b>${fmt(t.due)}</b></div>
+    <div class="stat"><span>ဆုထုတ်ပေးပြီး</span><b>${fmt(t.paid)}</b></div>
+    <div class="stat"><span>အသားတင်</span><b class="${cls(net)}">${fmt(net)}</b></div>
+  </div>
+  <p class="mute" style="margin-top:-4px">လက်ထဲရှိရမယ့်ငွေ = အရောင်း − ဆုထုတ်ပေးပြီး = <b>${fmt(cash)}</b></p>`;
+}
+function accTable(first, m, withSum = true, names = {}) {
+  const keys = Object.keys(m).sort();
+  if (!keys.length) return '<p class="mute">ဒီရက်အတွက် အရောင်း မရှိသေးပါ</p>';
+  const row = (k, a, sum) => `<tr class="${sum ? 'sum' : ''}"><td>${esc(k)}${names[k] ? ' <span class="mute">' + esc(names[k]) + '</span>' : ''}</td><td>${a.count}</td><td>${fmt(a.sales)}</td><td>${fmt(a.due)}</td><td>${fmt(a.paid)}</td><td>${fmt(a.sales - a.paid)}</td><td class="${cls(a.sales - a.due)}">${fmt(a.sales - a.due)}</td></tr>`;
+  return `<div class="scroll"><table><tr><th>${first}</th><th>စောင်</th><th>ရောင်း</th><th>ဆုပေးရ</th><th>ထုတ်ပြီး</th><th>လက်ထဲ</th><th>အသားတင်</th></tr>
+    ${keys.map((k) => row(k, m[k])).join('')}${withSum ? row('စုစုပေါင်း', LP.total(m), true) : ''}</table></div>`;
+}
+let shopNames = {};
+async function loadShopNames() {
+  if (Object.keys(shopNames).length) return;
+  try { for (const s of (await rpc('owner_shops')) || []) shopNames[s.code] = s.name; } catch {}
+}
+
+async function daily() {
+  $('#main').innerHTML = `
+    <div class="row" style="margin-bottom:12px"><input type="date" id="d" value="${state.date}" class="grow"><button id="re">↻</button></div>
+    <div id="out"><div class="spin">ယူနေပါတယ်…</div></div>`;
+  $('#d').onchange = (e) => { state.date = e.target.value; daily(); };
+  $('#re').onclick = daily;
+  await guard(async () => {
+    await loadShopNames();
+    const [tk, res] = await Promise.all([fetchTickets(state.date, state.date), fetchResults(state.date, state.date)]);
+    const s = LP.summarize(tk, res);
+    const r = res[state.date] || {};
+    const winners = s.winners.sort((a, b) => b.prize - a.prize);
+    $('#out').innerHTML = statCards(LP.total(s.shops)) + `
+      <div class="card"><h2>ထီပေါက်စဉ်</h2><div class="row mute">
+        <span>လာအို: <b style="color:var(--fg)">${esc(r.lao || '—')}</b></span>
+        <span>ထိုင်း: <b style="color:var(--fg)">${esc(r.thai || '—')}</b></span>
+        <span>2D ↓: <b style="color:var(--fg)">${esc(r.d2 || '—')}</b></span></div></div>
+      <div class="card"><h2>ဆိုင်အလိုက်</h2>${accTable('ဆိုင်', s.shops, true, shopNames)}</div>
+      <div class="card"><h2>Device အလိုက်</h2>${accTable('Device', s.devices, false)}</div>
+      <div class="card"><h2>ပေါက်သူများ (${winners.length})</h2>${winners.length ? `<div class="list">${winners.map((w) => `
+        <div><span class="grow"><b>${esc(w.no)}</b> <span class="mute">ဆိုင် ${esc(w.shop)}</span></span><b>${fmt(w.prize)}</b>
+        <span class="pill ${w.paid ? 'ok' : 'bad'}">${w.paid ? 'ထုတ်ပြီး' + (w.paidShop && w.paidShop !== w.shop ? ' · ' + esc(w.paidShop) : '') : 'မထုတ်ရသေး'}</span></div>`).join('')}</div>`
+        : '<p class="mute">ပေါက်သူ မရှိသေးပါ (ဒါမှမဟုတ် ရလဒ် မထည့်ရသေးပါ)</p>'}</div>`;
+  });
+}
+
+async function monthly() {
+  $('#main').innerHTML = `
+    <div class="row" style="margin-bottom:12px"><input type="month" id="m" value="${state.month}" class="grow"><button id="re">↻</button></div>
+    <div id="out"><div class="spin">ယူနေပါတယ်…</div></div>`;
+  $('#m').onchange = (e) => { state.month = e.target.value; monthly(); };
+  $('#re').onclick = monthly;
+  await guard(async () => {
+    await loadShopNames();
+    const from = state.month + '-01', to = state.month + '-31';
+    const [tk, res] = await Promise.all([fetchTickets(from, to), fetchResults(from, to)]);
+    const s = LP.summarize(tk, res);
+    const dayRows = Object.keys(s.days).sort().reverse().map((d) => {
+      const a = LP.total(s.days[d]);
+      return `<tr><td>${d.slice(5)}</td><td>${a.count}</td><td>${fmt(a.sales)}</td><td>${fmt(a.due)}</td><td class="${cls(a.sales - a.due)}">${fmt(a.sales - a.due)}</td></tr>`;
+    }).join('');
+    $('#out').innerHTML = statCards(LP.total(s.shops)) + `
+      <div class="card"><h2>ဆိုင်အလိုက်</h2>${accTable('ဆိုင်', s.shops, true, shopNames)}</div>
+      <div class="card"><h2>ရက်အလိုက်</h2>${dayRows ? `<div class="scroll"><table><tr><th>ရက်</th><th>စောင်</th><th>ရောင်း</th><th>ဆုပေးရ</th><th>အသားတင်</th></tr>${dayRows}</table></div>` : '<p class="mute">အရောင်း မရှိသေးပါ</p>'}</div>`;
+  });
+}
+
+async function results() {
+  $('#main').innerHTML = `
+    <div class="row" style="margin-bottom:12px"><input type="date" id="d" value="${state.date}" class="grow"></div>
+    <div id="out"><div class="spin">ယူနေပါတယ်…</div></div>`;
+  $('#d').onchange = (e) => { state.date = e.target.value; results(); };
+  await guard(async () => {
+    const res = (await fetchResults(state.date, state.date))[state.date] || {};
+    const hist = await getAll('/rest/v1/results_history?draw_date=eq.' + encodeURIComponent(state.date) + '&select=src,old_value,new_value,changed_by_device,changed_at&order=changed_at.desc');
+    const box = (src, title, sub, n) => `
+      <div class="card"><h2>${title}</h2><p class="mute" style="margin-top:-6px">${sub}</p>
+        <div class="row"><input id="r_${src}" class="digits grow" inputmode="numeric" maxlength="${n}" placeholder="${'0'.repeat(n)}" value="${esc(res[src] || '')}">
+        <button class="pri" data-src="${src}" data-n="${n}">သိမ်းမယ်</button></div></div>`;
+    const names = { lao: 'လာအို', thai: 'ထိုင်း', d2: '2D ↓' };
+    $('#out').innerHTML =
+      box('lao', 'လာအိုထီ', '၄ လုံး · Lao 4D နဲ့ Lao 3D', 4) +
+      box('thai', 'ထိုင်းထီ ပထမဆု', '၆ လုံး · 3D (နောက် ၃ လုံး) နဲ့ 2D ↑ (နောက် ၂ လုံး)', 6) +
+      box('d2', 'ထိုင်းထီ အောက် ၂ လုံး', '2D ↓', 2) +
+      `<div class="card"><h2>ပြင်ဆင်မှု မှတ်တမ်း</h2>${hist.length ? `<div class="list">${hist.map((h) => `
+        <div><span class="grow">${names[h.src] || esc(h.src)}: ${esc(h.old_value || '—')} → <b>${esc(h.new_value)}</b></span>
+        <span class="mute">${esc(h.changed_by_device || '')} · ${new Date(h.changed_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div>`).join('')}</div>` : '<p class="mute">မရှိသေးပါ</p>'}</div>`;
+    document.querySelectorAll('#out button[data-src]').forEach((b) => {
+      b.onclick = () => guard(async () => {
+        const src = b.dataset.src, n = Number(b.dataset.n);
+        const v = $('#r_' + src).value.trim();
+        if (!new RegExp('^\\d{' + n + '}$').test(v)) return toast('ဂဏန်း ' + n + ' လုံး ရိုက်ပါ');
+        if (res[src] && res[src] !== v && !confirm(names[src] + ' ' + res[src] + ' ကို ' + v + ' လို့ ပြောင်းမှာ သေချာလား? ဆိုင်အားလုံးမှာ ပြောင်းသွားပါမယ်')) return;
+        await ensureToken();
+        const r = await req('POST', '/rest/v1/results?on_conflict=src,draw_date', { src, draw_date: state.date, value: v },
+          { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        if (r.code >= 300) throw new Error('သိမ်းလို့မရပါ (' + r.code + ')');
+        toast('သိမ်းပြီးပါပြီ — ဆိုင်တွေမှာ စက္ကန့် ၃၀ အတွင်း ရောက်ပါမယ်');
+        results();
+      });
+    });
+  });
+}
+
+async function shops() {
+  $('#main').innerHTML = `<div id="out"><div class="spin">ယူနေပါတယ်…</div></div>`;
+  await guard(async () => {
+    const list = (await rpc('owner_shops')) || [];
+    shopNames = {}; for (const s of list) shopNames[s.code] = s.name;
+    $('#out').innerHTML = list.map((s) => `
+      <div class="card">
+        <div class="row"><h2 class="grow" style="margin:0">ဆိုင် ${esc(s.code)} · ${esc(s.name)}</h2>
+          <span class="pill ${s.active ? 'ok' : 'bad'}">${s.active ? 'ဖွင့်' : 'ပိတ်'}</span></div>
+        <p class="mute">Device ${s.devices} လုံး</p>
+        <div class="row">
+          <button data-act="code" data-shop="${esc(s.code)}">ချိတ်ဆက်ကုဒ်</button>
+          <button data-act="dev" data-shop="${esc(s.code)}">Device များ</button>
+          <button data-act="active" data-shop="${esc(s.code)}" data-on="${s.active}" class="${s.active ? 'danger' : ''}">${s.active ? 'ဆိုင်ပိတ်မယ်' : 'ဆိုင်ဖွင့်မယ်'}</button>
+        </div>
+        <div id="x_${esc(s.code)}"></div>
+      </div>`).join('') + `
+      <div class="card"><h2>ဆိုင်အသစ်</h2><div class="row"><input id="nn" class="grow" placeholder="ဆိုင်အမည်"><button id="add" class="pri">ထည့်မယ်</button></div></div>
+      <div class="card"><h2>Admin ကုဒ် (ဖုန်းနောက်တလုံးအတွက်)</h2><p class="mute">၁ ရက်အတွင်း တကြိမ်ပဲ သုံးလို့ရ</p><button id="own">Admin ကုဒ်အသစ် ထုတ်မယ်</button><div id="ownout"></div></div>
+      <div class="card"><button id="out_" class="danger" style="width:100%">ဒီဖုန်းကနေ ထွက်မယ်</button></div>`;
+    const codeBox = (c) => `<div style="height:10px"></div><div class="code">${esc(c)}</div><p class="mute">ကုဒ်ကို နှိပ်ထားပြီး Copy လုပ်လို့ရပါတယ်</p>`;
+    document.querySelectorAll('#out button[data-act]').forEach((b) => {
+      const shop = b.dataset.shop, box = $('#x_' + shop);
+      b.onclick = () => guard(async () => {
+        if (b.dataset.act === 'code') {
+          if (!confirm('ဆိုင် ' + shop + ' အတွက် ကုဒ်အသစ် ထုတ်မှာလား? မသုံးရသေးတဲ့ ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ')) return;
+          box.innerHTML = codeBox(await rpc('owner_new_join_code', { p_shop: shop })) + '<p class="mute">Device ကုဒ်ကို ' + esc(shop) + '1၊ ' + esc(shop) + '2 … ထားပြီးမှ ချိတ်ပါ (၇ ရက်အတွင်း)</p>';
+        } else if (b.dataset.act === 'active') {
+          const on = b.dataset.on === 'true';
+          if (!confirm(on ? 'ဆိုင် ' + shop + ' ကို ပိတ်မှာလား? အဲ့ဆိုင်က device တွေ sync လုပ်လို့ မရတော့ပါ' : 'ဆိုင် ' + shop + ' ကို ပြန်ဖွင့်မှာလား?')) return;
+          await rpc('owner_set_shop_active', { p_shop: shop, p_active: !on });
+          shops();
+        } else {
+          const devs = (await rpc('owner_devices', { p_shop: shop })) || [];
+          box.innerHTML = '<div class="list" style="margin-top:8px">' + (devs.map((d) => `
+            <div><span class="grow"><b>${esc(d.device_code || '?')}</b> <span class="mute">${new Date(d.created_at).toLocaleDateString('en-GB')}</span></span>
+            <button data-u="${esc(d.user_id)}" data-on="${d.active}" class="${d.active ? 'danger' : ''}">${d.active ? 'ပိတ်မယ်' : 'ဖွင့်မယ်'}</button></div>`).join('') || '<p class="mute">မရှိပါ</p>') + '</div>';
+          box.querySelectorAll('button[data-u]').forEach((x) => {
+            x.onclick = () => guard(async () => {
+              const on = x.dataset.on === 'true';
+              if (on && !confirm('ဒီ device ကို ပိတ်မှာလား? ပိတ်ရင် sync လုပ်လို့ မရတော့ပါ')) return;
+              await rpc('owner_set_device_active', { p_user: x.dataset.u, p_active: !on });
+              b.click();
+            });
+          });
+        }
+      });
+    });
+    $('#add').onclick = () => guard(async () => {
+      const n = $('#nn').value.trim();
+      if (!n) return toast('ဆိုင်အမည် ရိုက်ပါ');
+      const r = await rpc('owner_create_shop', { p_name: n });
+      toast('ဆိုင် ' + r.shop_code + ' ထည့်ပြီးပါပြီ — ချိတ်ဆက်ကုဒ်: ' + r.join_code);
+      shops();
+    });
+    $('#own').onclick = () => guard(async () => {
+      if (!confirm('Admin ကုဒ်အသစ် ထုတ်မှာလား? ဒီကုဒ်ရတဲ့သူ ဆိုင်အားလုံးကို မြင်ရပါမယ်')) return;
+      $('#ownout').innerHTML = codeBox(await rpc('owner_new_owner_code'));
+    });
+    $('#out_').onclick = () => {
+      if (!confirm('ထွက်မှာလား? ပြန်ဝင်ဖို့ Admin ကုဒ်အသစ် လိုပါမယ်')) return;
+      auth = null; save(null); showLogin();
+    };
+  });
+}
+
+// ---------------- boot ----------------
+if (auth && auth.refresh) start(); else showLogin();
+window.addEventListener('online', () => setOnline(true));
+window.addEventListener('offline', () => setOnline(false, 'အင်တာနက် မရှိ'));
+</script>
+</body>
+</html>
